@@ -24,7 +24,7 @@ const HABITICA_API_TOKEN = process.env.HABITICA_API_TOKEN;
 setLanguage(process.env.MCP_LANG || process.env.LANG || 'en');
 
 if (!HABITICA_USER_ID || !HABITICA_API_TOKEN) {
-  console.error(t('Error: Please set HABITICA_USER_ID and HABITICA_API_TOKEN environment variables', '错误: 请设置 HABITICA_USER_ID 和 HABITICA_API_TOKEN 环境变量'));
+  console.error(t('Error: Please set HABITICA_USER_ID and HABITICA_API_TOKEN environment variables', '错误: 请设置 HABITICA_USER_ID 和 HABITICA_API_TOKEN 环境变量', '錯誤: 請設定 HABITICA_USER_ID 和 HABITICA_API_TOKEN 環境變數'));
   process.exit(1);
 }
 
@@ -55,7 +55,7 @@ const server = new Server(
 const tools = [
   {
     name: 'get_user_profile',
-    description: t('Get user profile', '获取用户档案信息'),
+    description: t('Get user profile', '获取用户档案信息', '獲取使用者檔案資訊'),
     inputSchema: {
       type: 'object',
       properties: {},
@@ -63,46 +63,46 @@ const tools = [
   },
   {
     name: 'get_tasks',
-    description: t('Get tasks list', '获取任务列表'),
+    description: t('Get tasks list', '获取任务列表', '獲取任務清單'),
     inputSchema: {
       type: 'object',
       properties: {
         type: {
           type: 'string',
           enum: ['habits', 'dailys', 'todos', 'rewards'],
-          description: t('Task type', '任务类型'),
+          description: t('Task type', '任务类型', '任務類型'),
         },
       },
     },
   },
   {
     name: 'create_task',
-    description: t('Create new task', '创建新任务'),
+    description: t('Create new task', '创建新任务', '創建新任務'),
     inputSchema: {
       type: 'object',
       properties: {
         type: {
           type: 'string',
           enum: ['habit', 'daily', 'todo', 'reward'],
-          description: t('Task type', '任务类型'),
+          description: t('Task type', '任务类型', '任務類型'),
         },
         text: {
           type: 'string',
-          description: t('Task title', '任务标题'),
+          description: t('Task title', '任务标题', '任務標題'),
         },
         notes: {
           type: 'string',
-          description: t('Task notes', '任务备注'),
+          description: t('Task notes', '任务备注', '任務備註'),
         },
         difficulty: {
           type: 'number',
           enum: [0.1, 1, 1.5, 2],
-          description: t('Difficulty (0.1=easy, 1=medium, 1.5=hard, 2=very hard)', '难度 (0.1=简单, 1=中等, 1.5=困难, 2=极难)'),
+          description: t('Difficulty (0.1=trivial, 1=easy, 1.5=medium, 2=hard)', '难度 (0.1=极简单, 1=简单, 1.5=中等, 2=困难)', '難度 (0.1=非常簡單, 1=簡單, 1.5=中等, 2=困難)'),
         },
         priority: {
           type: 'number',
           enum: [0.1, 1, 1.5, 2],
-          description: t('Priority (0.1=low, 1=med, 1.5=high, 2=urgent)', '优先级 (0.1=低, 1=中, 1.5=高, 2=极高)'),
+          description: t('Priority (0.1=trivial, 1=easy, 1.5=medium, 2=hard)', '优先级 (0.1=极简单, 1=简单, 1.5=中等, 2=困难)', '優先級 (0.1=非常簡單, 1=簡單, 1.5=中等, 2=困難)'),
         },
         checklist: {
           type: 'array',
@@ -111,17 +111,17 @@ const tools = [
             properties: {
               text: {
                 type: 'string',
-                description: t('Checklist item text', '清单项目文本'),
+                description: t('Checklist item text', '清单项目文本', '清單項目文字'),
               },
               completed: {
                 type: 'boolean',
-                description: t('Completed status', '完成状态'),
+                description: t('Completed status', '完成状态', '完成狀態'),
                 default: false,
               },
             },
             required: ['text'],
           },
-          description: t('Checklist items', '清单项目'),
+          description: t('Checklist items', '清单项目', '清單項目'),
         },
       },
       required: ['type', 'text'],
@@ -129,18 +129,18 @@ const tools = [
   },
   {
     name: 'score_task',
-    description: t('Score task / habit', '完成任务或记录习惯'),
+    description: t('Score task / habit', '完成任务或记录习惯', '完成任務或記錄習慣'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         direction: {
           type: 'string',
           enum: ['up', 'down'],
-          description: t('Direction (up=positive, down=negative, habits only)', '方向 (up=正向, down=负向，仅适用于习惯)'),
+          description: t('Direction (up=positive, down=negative, habits only)', '方向 (up=正向, down=负向，仅适用于习惯)', '方向 (up=正向, down=負向，僅適用於習慣)'),
         },
       },
       required: ['taskId'],
@@ -148,25 +148,25 @@ const tools = [
   },
   {
     name: 'update_task',
-    description: t('Update task', '更新任务'),
+    description: t('Update task', '更新任务', '更新任務'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         text: {
           type: 'string',
-          description: t('Task title', '任务标题'),
+          description: t('Task title', '任务标题', '任務標題'),
         },
         notes: {
           type: 'string',
-          description: t('Task notes', '任务备注'),
+          description: t('Task notes', '任务备注', '任務備註'),
         },
         completed: {
           type: 'boolean',
-          description: t('Completed flag', '是否完成'),
+          description: t('Completed flag', '是否完成', '是否完成'),
         },
       },
       required: ['taskId'],
@@ -174,13 +174,13 @@ const tools = [
   },
   {
     name: 'delete_task',
-    description: t('Delete task', '删除任务'),
+    description: t('Delete task', '删除任务', '刪除任務'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
       },
       required: ['taskId'],
@@ -188,7 +188,7 @@ const tools = [
   },
   {
     name: 'get_stats',
-    description: t('Get user stats', '获取用户统计信息'),
+    description: t('Get user stats', '获取用户统计信息', '獲取使用者統計資訊'),
     inputSchema: {
       type: 'object',
       properties: {},
@@ -196,13 +196,13 @@ const tools = [
   },
   {
     name: 'buy_reward',
-    description: t('Buy reward', '购买奖励'),
+    description: t('Buy reward', '购买奖励', '購買獎勵'),
     inputSchema: {
       type: 'object',
       properties: {
         key: {
           type: 'string',
-          description: t('Reward key or ID', '奖励的key或ID'),
+          description: t('Reward key or ID', '奖励的key或ID', '獎勵的key或ID'),
         },
       },
       required: ['key'],
@@ -210,7 +210,7 @@ const tools = [
   },
   {
     name: 'get_inventory',
-    description: t('Get inventory', '获取物品清单'),
+    description: t('Get inventory', '获取物品清单', '獲取物品清單'),
     inputSchema: {
       type: 'object',
       properties: {},
@@ -218,17 +218,17 @@ const tools = [
   },
   {
     name: 'cast_spell',
-    description: t('Cast spell', '施放技能'),
+    description: t('Cast spell', '施放技能', '施放技能'),
     inputSchema: {
       type: 'object',
       properties: {
         spellId: {
           type: 'string',
-          description: t('Spell ID', '技能ID'),
+          description: t('Spell ID', '技能ID', '技能ID'),
         },
         targetId: {
           type: 'string',
-          description: t('Target ID (optional)', '目标ID (可选)'),
+          description: t('Target ID (optional)', '目标ID (可选)', '目標ID (可選)'),
         },
       },
       required: ['spellId'],
@@ -236,7 +236,7 @@ const tools = [
   },
   {
     name: 'get_tags',
-    description: t('Get tags list', '获取标签列表'),
+    description: t('Get tags list', '获取标签列表', '獲取標籤清單'),
     inputSchema: {
       type: 'object',
       properties: {},
@@ -244,13 +244,13 @@ const tools = [
   },
   {
     name: 'create_tag',
-    description: t('Create tag', '创建新标签'),
+    description: t('Create tag', '创建新标签', '創建新標籤'),
     inputSchema: {
       type: 'object',
       properties: {
         name: {
           type: 'string',
-          description: t('Tag name', '标签名称'),
+          description: t('Tag name', '标签名称', '標籤名稱'),
         },
       },
       required: ['name'],
@@ -351,31 +351,31 @@ const tools = [
   },
   {
     name: 'get_shop',
-    description: '获取商店物品',
+    description: t('Get shop items', '获取商店物品', '獲取商店物品'),
     inputSchema: {
       type: 'object',
       properties: {
         shopType: {
           type: 'string',
           enum: ['market', 'questShop', 'timeTravelersShop', 'seasonalShop'],
-          description: '商店类型',
+          description: t('Shop type', '商店类型', '商店類型'),
         },
       },
     },
   },
   {
     name: 'buy_item',
-    description: '购买商店物品',
+    description: t('Buy shop item', '购买商店物品', '購買商店物品'),
     inputSchema: {
       type: 'object',
       properties: {
         itemKey: {
           type: 'string',
-          description: '物品key',
+          description: t('Item key', '物品key', '物品key'),
         },
         quantity: {
           type: 'number',
-          description: '购买数量',
+          description: t('Purchase quantity', '购买数量', '購買數量'),
           default: 1,
         },
       },
@@ -384,13 +384,13 @@ const tools = [
   },
   {
     name: 'add_checklist_item',
-    description: t('Add checklist item to task', '向任务添加清单项目'),
+    description: t('Add checklist item to task', '向任务添加清单项目', '向任務添加清單項目'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         text: {
           type: 'string',
@@ -402,17 +402,17 @@ const tools = [
   },
   {
     name: 'update_checklist_item',
-    description: t('Update checklist item', '更新清单项目'),
+    description: t('Update checklist item', '更新清单项目', '更新清單項目'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         itemId: {
           type: 'string',
-          description: t('Checklist item ID', '清单项目ID'),
+          description: t('Checklist item ID', '清单项目ID', '清單項目ID'),
         },
         text: {
           type: 'string',
@@ -428,17 +428,17 @@ const tools = [
   },
   {
     name: 'delete_checklist_item',
-    description: t('Delete checklist item', '删除清单项目'),
+    description: t('Delete checklist item', '删除清单项目', '刪除清單項目'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         itemId: {
           type: 'string',
-          description: t('Checklist item ID', '清单项目ID'),
+          description: t('Checklist item ID', '清单项目ID', '清單項目ID'),
         },
       },
       required: ['taskId', 'itemId'],
@@ -446,13 +446,13 @@ const tools = [
   },
   {
     name: 'get_task_checklist',
-    description: t('Get task checklist items', '获取任务清单项目'),
+    description: t('Get task checklist items', '获取任务清单项目', '獲取任務清單項目'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
       },
       required: ['taskId'],
@@ -460,17 +460,17 @@ const tools = [
   },
   {
     name: 'score_checklist_item',
-    description: t('Score checklist item (mark complete/incomplete)', '为清单项目评分（标记完成/未完成）'),
+    description: t('Score checklist item (mark complete/incomplete)', '为清单项目评分（标记完成/未完成）', '為清單項目評分（標記完成/未完成）'),
     inputSchema: {
       type: 'object',
       properties: {
         taskId: {
           type: 'string',
-          description: t('Task ID', '任务ID'),
+          description: t('Task ID', '任务ID', '任務ID'),
         },
         itemId: {
           type: 'string',
-          description: t('Checklist item ID', '清单项目ID'),
+          description: t('Checklist item ID', '清单项目ID', '清單項目ID'),
         },
       },
       required: ['taskId', 'itemId'],
@@ -886,13 +886,13 @@ async function getTaskChecklist(taskId) {
     content: [
       {
         type: 'text',
-        text: t(`Task: ${task.text}\nChecklist items (${checklist.length}):`, `任务: ${task.text}\n清单项目 (${checklist.length}):`),
+        text: t(`Task: ${task.text}\nChecklist items (${checklist.length}):`, `任务: ${task.text}\n清单项目 (${checklist.length}):`, `任務: ${task.text}\n清單項目 (${checklist.length}):`), 
       },
       {
         type: 'text',
         text: checklist.length > 0 
           ? checklist.map(item => `${item.completed ? '✓' : '○'} ${item.text} (ID: ${item.id})`).join('\n')
-          : t('No checklist items found', '未找到清单项目'),
+          : t('No checklist items found', '未找到清单项目', '未找到清單項目'),
       },
     ],
   };
@@ -906,7 +906,7 @@ async function addChecklistItem(taskId, text) {
     content: [
       {
         type: 'text',
-        text: t(`Successfully added checklist item: ${item.text} (ID: ${item.id})`, `成功添加清单项目: ${item.text} (ID: ${item.id})`),
+        text: t(`Successfully added checklist item: ${item.text} (ID: ${item.id})`, `成功添加清单项目: ${item.text} (ID: ${item.id})`, `成功添加清單項目: ${item.text} (ID: ${item.id})`), 
       },
     ],
   };
@@ -920,7 +920,7 @@ async function updateChecklistItem(taskId, itemId, updates) {
     content: [
       {
         type: 'text',
-        text: t(`Successfully updated checklist item: ${item.text}`, `成功更新清单项目: ${item.text}`),
+        text: t(`Successfully updated checklist item: ${item.text}`, `成功更新清单项目: ${item.text}`, `成功更新清單項目: ${item.text}`), 
       },
     ],
   };
@@ -933,7 +933,7 @@ async function deleteChecklistItem(taskId, itemId) {
     content: [
       {
         type: 'text',
-        text: t(`Successfully deleted checklist item (ID: ${itemId})`, `成功删除清单项目 (ID: ${itemId})`),
+        text: t(`Successfully deleted checklist item (ID: ${itemId})`, `成功删除清单项目 (ID: ${itemId})`, `成功刪除清單項目 (ID: ${itemId})`), 
       },
     ],
   };
@@ -947,7 +947,7 @@ async function scoreChecklistItem(taskId, itemId) {
     content: [
       {
         type: 'text',
-        text: t(`Successfully scored checklist item: ${item.text} (completed: ${item.completed})`, `成功评分清单项目: ${item.text} (完成状态: ${item.completed})`),
+        text: t(`Successfully scored checklist item: ${item.text} (completed: ${item.completed})`, `成功评分清单项目: ${item.text} (完成状态: ${item.completed})`, `成功評分清單項目: ${item.text} (完成狀態: ${item.completed})`), 
       },
     ],
   };

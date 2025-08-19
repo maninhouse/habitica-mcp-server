@@ -13,6 +13,108 @@ import axios from 'axios';
 import { z } from 'zod';
 import { setLanguage, t } from './i18n.js';
 
+// Input validation schemas
+const TaskIdSchema = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/, 'Task ID must contain only alphanumeric characters, underscores, and dashes');
+const TextSchema = z.string().min(1, 'Text cannot be empty').max(1000, 'Text cannot exceed 1000 characters');
+const NotesSchema = z.string().max(5000, 'Notes cannot exceed 5000 characters');
+const TagNameSchema = z.string().min(1, 'Tag name cannot be empty').max(50, 'Tag name cannot exceed 50 characters').regex(/^[a-zA-Z0-9\s_-]+$/, 'Tag name contains invalid characters');
+const ItemKeySchema = z.string().min(1, 'Item key cannot be empty').max(100, 'Item key cannot exceed 100 characters').regex(/^[a-zA-Z0-9_-]+$/, 'Item key must contain only alphanumeric characters, underscores, and dashes');
+const SpellIdSchema = z.string().min(1, 'Spell ID cannot be empty').max(50, 'Spell ID cannot exceed 50 characters').regex(/^[a-zA-Z0-9_-]+$/, 'Spell ID must contain only alphanumeric characters, underscores, and dashes');
+const DirectionSchema = z.enum(['up', 'down'], { errorMap: () => ({ message: 'Direction must be either "up" or "down"' }) });
+const TaskTypeSchema = z.enum(['habit', 'daily', 'todo', 'reward'], { errorMap: () => ({ message: 'Task type must be one of: habit, daily, todo, reward' }) });
+const TaskTypePluralSchema = z.enum(['habits', 'dailys', 'todos', 'rewards'], { errorMap: () => ({ message: 'Task type must be one of: habits, dailys, todos, rewards' }) });
+const DifficultySchema = z.enum([0.1, 1, 1.5, 2], { errorMap: () => ({ message: 'Difficulty must be one of: 0.1 (trivial), 1 (easy), 1.5 (medium), 2 (hard)' }) });
+const PrioritySchema = z.enum([0.1, 1, 1.5, 2], { errorMap: () => ({ message: 'Priority must be one of: 0.1 (trivial), 1 (easy), 1.5 (medium), 2 (hard)' }) });
+const QuantitySchema = z.number().int('Quantity must be an integer').positive('Quantity must be positive').max(100, 'Quantity cannot exceed 100');
+const PositionSchema = z.number().int('Position must be an integer').min(0, 'Position cannot be negative');
+const ClassSchema = z.enum(['warrior', 'mage', 'healer', 'rogue'], { errorMap: () => ({ message: 'Class must be one of: warrior, mage, healer, rogue' }) });
+const ShopTypeSchema = z.enum(['market', 'quests', 'time-travelers', 'seasonal', 'backgrounds', 'customizations', 'market-gear'], { errorMap: () => ({ message: 'Shop type must be one of: market, quests, time-travelers, seasonal, backgrounds, customizations, market-gear' }) });
+
+// Helper function to sanitize string inputs
+function sanitizeString(input, maxLength = 1000) {
+  if (typeof input !== 'string') return '';
+  return input
+    .trim()
+    .replace(/[<>"'&]/g, '') // Remove potential XSS characters
+    .substring(0, maxLength);
+}
+
+// Helper function to filter user profile data
+function filterUserProfile(user) {
+  return {
+    id: user.id,
+    profile: {
+      name: user.profile?.name
+    },
+    stats: {
+      hp: user.stats?.hp,
+      mp: user.stats?.mp,
+      exp: user.stats?.exp,
+      gp: user.stats?.gp,
+      lvl: user.stats?.lvl,
+      class: user.stats?.class
+    },
+    preferences: {
+      language: user.preferences?.language
+    }
+  };
+}
+
+// Helper function to create safe error response
+function createSafeError(error, defaultMessage = null) {
+  // Don't expose sensitive API details
+  if (error.response?.status === 401) {
+    return t(
+      'Authentication failed. Please check your API credentials.',
+      '身份验证失败。请检查您的API凭据。',
+      '身份驗證失敗。請檢查您的API憑據。'
+    );
+  }
+  if (error.response?.status === 403) {
+    return t(
+      'Access denied. Insufficient permissions.',
+      '访问被拒绝。权限不足。',
+      '存取被拒絕。權限不足。'
+    );
+  }
+  if (error.response?.status === 404) {
+    return t(
+      'Resource not found.',
+      '找不到资源。',
+      '找不到資源。'
+    );
+  }
+  if (error.response?.status === 429) {
+    const retryAfter = error.response?.headers?.['retry-after'];
+    const rateLimit = error.response?.headers?.['x-ratelimit-limit'];
+    const rateLimitRemaining = error.response?.headers?.['x-ratelimit-remaining'];
+    const rateLimitReset = error.response?.headers?.['x-ratelimit-reset'];
+    
+    let message = t(
+      'Rate limit exceeded. Please try again later.',
+      '超出速率限制。请稍后再试。',
+      '超出速率限制。請稍後再試。'
+    );
+    
+    if (retryAfter) {
+      message += ` ${t(`Retry after ${retryAfter} seconds.`, `请在 ${retryAfter} 秒后重试。`, `請在 ${retryAfter} 秒後重試。`)}`;
+    }
+    
+    if (rateLimit && rateLimitRemaining !== undefined) {
+      message += ` ${t(`Rate limit: ${rateLimitRemaining}/${rateLimit} remaining.`, `速率限制: 剩余 ${rateLimitRemaining}/${rateLimit}。`, `速率限制: 剩餘 ${rateLimitRemaining}/${rateLimit}。`)}`;
+    }
+    
+    return message;
+  }
+  
+  // Return localized generic message for other errors
+  return defaultMessage || t(
+    'Operation failed',
+    '操作失败',
+    '操作失敗'
+  );
+}
+
 // Habitica API 基础配置
 const HABITICA_API_BASE = 'https://habitica.com/api/v3';
 
@@ -358,7 +460,7 @@ const tools = [
       properties: {
         shopType: {
           type: 'string',
-          enum: ['market', 'questShop', 'timeTravelersShop', 'seasonalShop'],
+          enum: ['market', 'quests', 'time-travelers', 'seasonal', 'backgrounds', 'customizations', 'market-gear'],
           description: t('Shop type', '商店类型', '商店類型'),
         },
       },
@@ -477,6 +579,123 @@ const tools = [
       required: ['taskId', 'itemId'],
     },
   },
+  {
+    name: 'clear_completed_todos',
+    description: t('Clear all completed todos', '清除所有已完成的待办事项', '清除所有已完成的待辦事項'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'move_task',
+    description: t('Move task to position', '移动任务到指定位置', '移動任務到指定位置'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: t('Task ID', '任务ID', '任務ID'),
+        },
+        position: {
+          type: 'number',
+          description: t('Target position (0-based index)', '目标位置（从0开始的索引）', '目標位置（從0開始的索引）'),
+        },
+      },
+      required: ['taskId', 'position'],
+    },
+  },
+  {
+    name: 'add_task_tag',
+    description: t('Add tag to task', '为任务添加标签', '為任務添加標籤'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: t('Task ID', '任务ID', '任務ID'),
+        },
+        tagId: {
+          type: 'string',
+          description: t('Tag ID', '标签ID', '標籤ID'),
+        },
+      },
+      required: ['taskId', 'tagId'],
+    },
+  },
+  {
+    name: 'remove_task_tag',
+    description: t('Remove tag from task', '从任务移除标签', '從任務移除標籤'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: t('Task ID', '任务ID', '任務ID'),
+        },
+        tagId: {
+          type: 'string',
+          description: t('Tag ID', '标签ID', '標籤ID'),
+        },
+      },
+      required: ['taskId', 'tagId'],
+    },
+  },
+  {
+    name: 'toggle_sleep',
+    description: t('Toggle sleep/rest in the inn', '切换旅馆休息状态', '切換旅館休息狀態'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'change_class',
+    description: t('Change character class', '更改角色职业', '更改角色職業'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        class: {
+          type: 'string',
+          enum: ['warrior', 'mage', 'healer', 'rogue'],
+          description: t('Character class', '角色职业', '角色職業'),
+        },
+      },
+      required: ['class'],
+    },
+  },
+  {
+    name: 'buy_health_potion',
+    description: t('Buy health potion', '购买生命药水', '購買生命藥水'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'release_pets',
+    description: t('Release all pets', '释放所有宠物', '釋放所有寵物'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'release_mounts',
+    description: t('Release all mounts', '释放所有坐骑', '釋放所有坐騎'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'release_both',
+    description: t('Release all pets and mounts', '释放所有宠物和坐骑', '釋放所有寵物和坐騎'),
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
 ];
 
 // 注册工具列表处理器
@@ -491,84 +710,270 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
   try {
+    // Validate and sanitize inputs based on tool type
+    let validatedArgs = {};
+    
+    switch (name) {
+      case 'create_task':
+        validatedArgs = {
+          type: TaskTypeSchema.parse(args.type),
+          text: TextSchema.parse(sanitizeString(args.text)),
+          notes: args.notes ? NotesSchema.parse(sanitizeString(args.notes, 5000)) : undefined,
+          difficulty: args.difficulty ? DifficultySchema.parse(args.difficulty) : undefined,
+          priority: args.priority ? PrioritySchema.parse(args.priority) : undefined,
+          checklist: args.checklist ? args.checklist.map(item => ({
+            text: TextSchema.parse(sanitizeString(item.text)),
+            completed: Boolean(item.completed)
+          })) : undefined
+        };
+        break;
+        
+      case 'score_task':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          direction: args.direction ? DirectionSchema.parse(args.direction) : 'up'
+        };
+        break;
+        
+      case 'update_task':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          text: args.text ? TextSchema.parse(sanitizeString(args.text)) : undefined,
+          notes: args.notes ? NotesSchema.parse(sanitizeString(args.notes, 5000)) : undefined,
+          completed: args.completed !== undefined ? Boolean(args.completed) : undefined
+        };
+        break;
+        
+      case 'delete_task':
+      case 'get_task_checklist':
+        validatedArgs = { taskId: TaskIdSchema.parse(args.taskId) };
+        break;
+        
+      case 'get_tasks':
+        validatedArgs = {
+          type: args.type ? TaskTypePluralSchema.parse(args.type) : undefined
+        };
+        break;
+        
+      case 'buy_reward':
+      case 'buy_item':
+        validatedArgs = {
+          key: args.key || args.itemKey ? ItemKeySchema.parse(args.key || args.itemKey) : undefined,
+          quantity: args.quantity ? QuantitySchema.parse(args.quantity) : 1
+        };
+        break;
+        
+      case 'cast_spell':
+        validatedArgs = {
+          spellId: SpellIdSchema.parse(args.spellId),
+          targetId: args.targetId ? TaskIdSchema.parse(args.targetId) : undefined
+        };
+        break;
+        
+      case 'create_tag':
+        validatedArgs = { name: TagNameSchema.parse(sanitizeString(args.name, 50)) };
+        break;
+        
+      case 'add_checklist_item':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          text: TextSchema.parse(sanitizeString(args.text))
+        };
+        break;
+        
+      case 'update_checklist_item':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          itemId: TaskIdSchema.parse(args.itemId),
+          text: args.text ? TextSchema.parse(sanitizeString(args.text)) : undefined,
+          completed: args.completed !== undefined ? Boolean(args.completed) : undefined
+        };
+        break;
+        
+      case 'delete_checklist_item':
+      case 'score_checklist_item':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          itemId: TaskIdSchema.parse(args.itemId)
+        };
+        break;
+        
+      case 'clear_completed_todos':
+        validatedArgs = {};
+        break;
+        
+      case 'move_task':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          position: PositionSchema.parse(args.position)
+        };
+        break;
+        
+      case 'add_task_tag':
+      case 'remove_task_tag':
+        validatedArgs = {
+          taskId: TaskIdSchema.parse(args.taskId),
+          tagId: TaskIdSchema.parse(args.tagId)
+        };
+        break;
+        
+      case 'toggle_sleep':
+      case 'buy_health_potion':
+      case 'release_pets':
+      case 'release_mounts':
+      case 'release_both':
+        validatedArgs = {};
+        break;
+        
+      case 'change_class':
+        validatedArgs = {
+          class: ClassSchema.parse(args.class)
+        };
+        break;
+        
+      case 'feed_pet':
+        validatedArgs = {
+          pet: ItemKeySchema.parse(args.pet),
+          food: ItemKeySchema.parse(args.food)
+        };
+        break;
+        
+      case 'hatch_pet':
+        validatedArgs = {
+          egg: ItemKeySchema.parse(args.egg),
+          hatchingPotion: ItemKeySchema.parse(args.hatchingPotion)
+        };
+        break;
+        
+      case 'equip_item':
+        validatedArgs = {
+          type: z.enum(['mount', 'pet', 'costume', 'equipped']).parse(args.type),
+          key: ItemKeySchema.parse(args.key)
+        };
+        break;
+        
+      case 'read_notification':
+        validatedArgs = { notificationId: TaskIdSchema.parse(args.notificationId) };
+        break;
+        
+      case 'get_shop':
+        validatedArgs = {
+          shopType: args.shopType ? ShopTypeSchema.parse(args.shopType) : 'market'
+        };
+        break;
+        
+      default:
+        validatedArgs = args || {};
+    }
+
     switch (name) {
       case 'get_user_profile':
         return await getUserProfile();
       
       case 'get_tasks':
-        return await getTasks(args.type);
+        return await getTasks(validatedArgs.type);
       
       case 'create_task':
-        return await createTask(args);
+        return await createTask(validatedArgs);
       
       case 'score_task':
-        return await scoreTask(args.taskId, args.direction);
+        return await scoreTask(validatedArgs.taskId, validatedArgs.direction);
       
       case 'update_task':
-        return await updateTask(args.taskId, args);
+        return await updateTask(validatedArgs.taskId, validatedArgs);
       
       case 'delete_task':
-        return await deleteTask(args.taskId);
+        return await deleteTask(validatedArgs.taskId);
       
       case 'get_stats':
         return await getStats();
       
       case 'buy_reward':
-        return await buyReward(args.key);
+        return await buyReward(validatedArgs.key);
       
       case 'get_inventory':
         return await getInventory();
       
       case 'cast_spell':
-        return await castSpell(args.spellId, args.targetId);
+        return await castSpell(validatedArgs.spellId, validatedArgs.targetId);
       
       case 'get_tags':
         return await getTags();
       
       case 'create_tag':
-        return await createTag(args.name);
+        return await createTag(validatedArgs.name);
       
       case 'get_pets':
         return await getPets();
       
       case 'feed_pet':
-        return await feedPet(args.pet, args.food);
+        return await feedPet(validatedArgs.pet, validatedArgs.food);
       
       case 'hatch_pet':
-        return await hatchPet(args.egg, args.hatchingPotion);
+        return await hatchPet(validatedArgs.egg, validatedArgs.hatchingPotion);
       
       case 'get_mounts':
         return await getMounts();
       
       case 'equip_item':
-        return await equipItem(args.type, args.key);
+        return await equipItem(validatedArgs.type, validatedArgs.key);
       
       case 'get_notifications':
         return await getNotifications();
       
       case 'read_notification':
-        return await readNotification(args.notificationId);
+        return await readNotification(validatedArgs.notificationId);
       
       case 'get_shop':
-        return await getShop(args.shopType);
+        return await getShop(validatedArgs.shopType);
       
       case 'buy_item':
-        return await buyItem(args.itemKey, args.quantity);
+        return await buyItem(validatedArgs.key, validatedArgs.quantity);
       
       case 'get_task_checklist':
-        return await getTaskChecklist(args.taskId);
+        return await getTaskChecklist(validatedArgs.taskId);
       
       case 'add_checklist_item':
-        return await addChecklistItem(args.taskId, args.text);
+        return await addChecklistItem(validatedArgs.taskId, validatedArgs.text);
       
       case 'update_checklist_item':
-        return await updateChecklistItem(args.taskId, args.itemId, args);
+        return await updateChecklistItem(validatedArgs.taskId, validatedArgs.itemId, validatedArgs);
       
       case 'delete_checklist_item':
-        return await deleteChecklistItem(args.taskId, args.itemId);
+        return await deleteChecklistItem(validatedArgs.taskId, validatedArgs.itemId);
       
       case 'score_checklist_item':
-        return await scoreChecklistItem(args.taskId, args.itemId);
+        return await scoreChecklistItem(validatedArgs.taskId, validatedArgs.itemId);
+      
+      case 'clear_completed_todos':
+        return await clearCompletedTodos();
+      
+      case 'move_task':
+        return await moveTask(validatedArgs.taskId, validatedArgs.position);
+      
+      case 'add_task_tag':
+        return await addTaskTag(validatedArgs.taskId, validatedArgs.tagId);
+      
+      case 'remove_task_tag':
+        return await removeTaskTag(validatedArgs.taskId, validatedArgs.tagId);
+      
+      case 'toggle_sleep':
+        return await toggleSleep();
+      
+      case 'change_class':
+        return await changeClass(validatedArgs.class);
+      
+      case 'buy_health_potion':
+        return await buyHealthPotion();
+      
+      case 'release_pets':
+        return await releasePets();
+      
+      case 'release_mounts':
+        return await releaseMounts();
+      
+      case 'release_both':
+        return await releaseBoth();
       
       default:
         throw new McpError(ErrorCode.MethodNotFound, `未知工具: ${name}`);
@@ -578,8 +983,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       throw error;
     }
     
-    const errorMessage = error.response?.data?.message || error.message || '未知错误';
-    throw new McpError(ErrorCode.InternalError, `Habitica API 错误: ${errorMessage}`);
+    // Handle validation errors
+    if (error.name === 'ZodError') {
+      const validationMessage = t(
+        `Invalid input: ${error.errors.map(e => e.message).join(', ')}`,
+        `输入无效: ${error.errors.map(e => e.message).join(', ')}`,
+        `輸入無效: ${error.errors.map(e => e.message).join(', ')}`
+      );
+      throw new McpError(ErrorCode.InvalidParams, validationMessage);
+    }
+    
+    // Create safe error message
+    const safeErrorMessage = createSafeError(error, t(
+      'Habitica API error occurred',
+      '发生Habitica API错误',
+      '發生Habitica API錯誤'
+    ));
+    throw new McpError(ErrorCode.InternalError, safeErrorMessage);
   }
 });
 
@@ -587,12 +1007,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function getUserProfile() {
   const response = await habiticaClient.get('/user');
   const user = response.data.data;
+  const filteredUser = filterUserProfile(user);
   
   return {
     content: [
       {
         type: 'text',
-        text: JSON.stringify(user, null, 2),
+        text: JSON.stringify(filteredUser, null, 2),
       },
     ],
   };
@@ -674,12 +1095,28 @@ async function deleteTask(taskId) {
 
 async function getStats() {
   const response = await habiticaClient.get('/user');
+  const stats = response.data.data.stats;
+  
+  // Filter sensitive stats information
+  const safeStats = {
+    hp: stats.hp,
+    mp: stats.mp,
+    exp: stats.exp,
+    gp: stats.gp,
+    lvl: stats.lvl,
+    class: stats.class,
+    points: stats.points,
+    str: stats.str,
+    int: stats.int,
+    per: stats.per,
+    con: stats.con
+  };
   
   return {
     content: [
       {
         type: 'text',
-        text: JSON.stringify(response.data.data.stats, null, 2),
+        text: JSON.stringify(safeStats, null, 2),
       },
     ],
   };
@@ -954,11 +1391,147 @@ async function scoreChecklistItem(taskId, itemId) {
   };
 }
 
+async function clearCompletedTodos() {
+  const response = await habiticaClient.post('/tasks/clearCompletedTodos');
+  const result = response.data.data;
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully cleared completed todos. Removed ${result.length} tasks.`, `成功清除已完成的待办事项。删除了 ${result.length} 个任务。`, `成功清除已完成的待辦事項。刪除了 ${result.length} 個任務。`),
+      },
+    ],
+  };
+}
+
+async function moveTask(taskId, position) {
+  await habiticaClient.post(`/tasks/${taskId}/move/to/${position}`);
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully moved task to position ${position}`, `成功将任务移动到位置 ${position}`, `成功將任務移動到位置 ${position}`),
+      },
+    ],
+  };
+}
+
+async function addTaskTag(taskId, tagId) {
+  await habiticaClient.post(`/tasks/${taskId}/tags/${tagId}`);
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully added tag to task`, `成功为任务添加标签`, `成功為任務添加標籤`),
+      },
+    ],
+  };
+}
+
+async function removeTaskTag(taskId, tagId) {
+  await habiticaClient.delete(`/tasks/${taskId}/tags/${tagId}`);
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully removed tag from task`, `成功从任务移除标签`, `成功從任務移除標籤`),
+      },
+    ],
+  };
+}
+
+async function toggleSleep() {
+  const response = await habiticaClient.post('/user/sleep');
+  const sleeping = response.data.data;
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: sleeping 
+          ? t('You are now resting in the inn', '您现在正在旅馆休息', '您現在正在旅館休息')
+          : t('You have left the inn', '您已离开旅馆', '您已離開旅館'),
+      },
+    ],
+  };
+}
+
+async function changeClass(characterClass) {
+  await habiticaClient.post('/user/change-class', { class: characterClass });
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully changed class to ${characterClass}`, `成功更改职业为 ${characterClass}`, `成功更改職業為 ${characterClass}`),
+      },
+    ],
+  };
+}
+
+async function buyHealthPotion() {
+  const response = await habiticaClient.post('/user/buy-health-potion');
+  const result = response.data.data;
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t(`Successfully bought health potion! HP: ${result.hp}, GP: ${result.gp}`, `成功购买生命药水！生命值: ${result.hp}，金币: ${result.gp}`, `成功購買生命藥水！生命值: ${result.hp}，金幣: ${result.gp}`),
+      },
+    ],
+  };
+}
+
+async function releasePets() {
+  await habiticaClient.post('/user/release-pets');
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t('Successfully released all pets', '成功释放所有宠物', '成功釋放所有寵物'),
+      },
+    ],
+  };
+}
+
+async function releaseMounts() {
+  await habiticaClient.post('/user/release-mounts');
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t('Successfully released all mounts', '成功释放所有坐骑', '成功釋放所有坐騎'),
+      },
+    ],
+  };
+}
+
+async function releaseBoth() {
+  await habiticaClient.post('/user/release-both');
+  
+  return {
+    content: [
+      {
+        type: 'text',
+        text: t('Successfully released all pets and mounts', '成功释放所有宠物和坐骑', '成功釋放所有寵物和坐騎'),
+      },
+    ],
+  };
+}
+
 // 启动服务器
 async function runServer() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('Habitica MCP 服务器已启动');
+  // Don't log sensitive information
+  console.error('Habitica MCP server started');
 }
 
 runServer().catch((error) => {
